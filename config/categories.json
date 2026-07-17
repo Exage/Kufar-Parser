@@ -1,6 +1,6 @@
 [
   {
-    "name": "Видеокарты | 5070",
+    "name": "5070",
     "minPrice": 1000,
     "maxPrice": -1,
     "keywords": [],
@@ -20,7 +20,7 @@
     ]
   },
   {
-    "name": "Видеокарты | 5060",
+    "name": "5060",
     "minPrice": 500,
     "maxPrice": -1,
     "keywords": [],
@@ -40,7 +40,7 @@
     ]
   },
   {
-    "name": "Видеокарты | 5060ti",
+    "name": "5060ti",
     "minPrice": 700,
     "maxPrice": -1,
     "keywords": [],
@@ -58,7 +58,7 @@
     "titleExcludeKeywords": []
   },
   {
-    "name": "Видеокарты | 9070xt",
+    "name": "9070xt",
     "minPrice": 1200,
     "maxPrice": -1,
     "keywords": [],
@@ -76,7 +76,7 @@
     "titleExcludeKeywords": []
   },
   {
-    "name": "Видеокарты | 9070",
+    "name": "9070",
     "minPrice": 700,
     "maxPrice": -1,
     "keywords": [],
@@ -96,7 +96,7 @@
     ]
   },
     {
-    "name": "Видеокарты | 9060xt",
+    "name": "9060xt",
     "minPrice": 500,
     "maxPrice": -1,
     "keywords": [],

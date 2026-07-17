@@ -1,6 +1,6 @@
 from decimal import Decimal, InvalidOperation
 from typing import Optional, Union
-
+from html import escape
 
 def _format_price(price: Optional[Union[Decimal, float, int]]) -> str:
     if price is None:
@@ -23,9 +23,7 @@ def format_product_message(
     rule_name: str,
 ) -> str:
     return (
-        "Новое объявление на Kufar\n\n"
-        f"Категория: {rule_name}\n"
-        f"Название: {title}\n"
-        f"Цена: {_format_price(price)}\n\n"
-        f"Ссылка:\n{url}"
+        f"<h2><b>{escape(title)}</b></h2>\n\n"
+        f"{_format_price(price)} / {escape(rule_name)} \n\n"
+        f'<a href="{escape(url, quote=True)}">Перейти к объявлению</a>'
     )

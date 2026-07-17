@@ -26,6 +26,7 @@ def send_message(text: str, retries: int = 5, delay_seconds: float = 1.5) -> Non
                     "chat_id": TELEGRAM_CHAT_ID,
                     "text": text,
                     "disable_web_page_preview": False,
+                    "parse_mode": "HTML",
                 },
                 timeout=20,
             )
