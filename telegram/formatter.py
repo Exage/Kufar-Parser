@@ -23,7 +23,7 @@ def format_product_message(
     rule_name: str,
 ) -> str:
     return (
-        f"<h2><b>{escape(title)}</b></h2>\n\n"
-        f"{_format_price(price)} / {escape(rule_name)} \n\n"
+        f"🖥️ <b>{escape(title)}</b>\n"
+        f"💵 {_format_price(price)} / {escape(rule_name)} \n\n"
         f'<a href="{escape(url, quote=True)}">Перейти к объявлению</a>'
     )

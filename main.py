@@ -28,6 +28,39 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 
+def notify_error(title: str, error: Exception) -> None:
+    error_text = "".join(
+        traceback.format_exception(
+            type(error),
+            error,
+            error.__traceback__,
+        )
+    )
+
+    send_message(
+        f"{title}\n\n{error_text[:3500]}",
+        parse_mode=None,
+    )
+
+
+def notify_app_crash(error: Exception) -> None:
+    error_text = "".join(
+        traceback.format_exception(
+            type(error),
+            error,
+            error.__traceback__,
+        )
+    )
+
+    send_message(
+        "🚨 ПРИЛОЖЕНИЕ УПАЛО.\n"
+        "Программа упала с ошибкой:\n"
+        f"{error}\n\n"
+        f"{error_text[:2500]}",
+        parse_mode=None,
+    )
+
+
 def load_rules(path: Path = CONFIG_PATH) -> List[Dict[str, Any]]:
     with path.open("r", encoding="utf-8") as file:
         return json.load(file)
@@ -223,8 +256,13 @@ def run() -> None:
                 notified_count,
             )
 
-        except Exception:
+        except Exception as error:
             logger.exception("[%s] failed, moving to next rule", name)
+
+            try:
+                notify_error(f"[RULE FAILED] {name}", error)
+            except Exception:
+                logger.exception("Не удалось отправить сообщение о сбое правила в Telegram.")
 
 
 def validate_env() -> None:
@@ -290,21 +328,7 @@ if __name__ == "__main__":
         logger.exception("Программа упала с необработанной ошибкой.")
 
         try:
-            error_text = "".join(
-                traceback.format_exception(
-                    type(error),
-                    error,
-                    error.__traceback__,
-                )
-            )
-
-            send_message(
-                "🚨 ПРИЛОЖЕНИЕ УПАЛО.\n"
-                "Программа упала с ошибкой:\n"
-                f"{error}\n\n"
-                f"{error_text[:2500]}"
-            )
-
+            notify_app_crash(error)
         except Exception:
             logger.exception("Не удалось отправить аварийное сообщение в Telegram.")
 

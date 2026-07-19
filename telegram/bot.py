@@ -8,7 +8,12 @@ from config.settings import TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID
 from telegram.formatter import format_product_message
 
 
-def send_message(text: str, retries: int = 5, delay_seconds: float = 1.5) -> None:
+def send_message(
+    text: str,
+    retries: int = 5,
+    delay_seconds: float = 1.5,
+    parse_mode: Optional[str] = "HTML",
+) -> None:
     if not TELEGRAM_BOT_TOKEN or not TELEGRAM_CHAT_ID:
         raise RuntimeError(
             "TELEGRAM_BOT_TOKEN или TELEGRAM_CHAT_ID не заданы в переменных окружения."
@@ -20,16 +25,16 @@ def send_message(text: str, retries: int = 5, delay_seconds: float = 1.5) -> Non
 
     for attempt in range(1, retries + 1):
         try:
-            response = requests.post(
-                url,
-                json={
-                    "chat_id": TELEGRAM_CHAT_ID,
-                    "text": text,
-                    "disable_web_page_preview": False,
-                    "parse_mode": "HTML",
-                },
-                timeout=20,
-            )
+            payload = {
+                "chat_id": TELEGRAM_CHAT_ID,
+                "text": text,
+                "disable_web_page_preview": False,
+            }
+
+            if parse_mode:
+                payload["parse_mode"] = parse_mode
+
+            response = requests.post(url, json=payload, timeout=20)
 
             # Telegram возвращает 429, если бот отправляет слишком много сообщений.
             # В ответе Telegram обычно есть parameters.retry_after.
@@ -61,6 +66,11 @@ def send_message(text: str, retries: int = 5, delay_seconds: float = 1.5) -> Non
 
         except requests.RequestException as error:
             last_error = error
+
+            status_code = getattr(error.response, "status_code", None)
+
+            if status_code is not None and 400 <= status_code < 500 and status_code != 429:
+                break
 
             if attempt < retries:
                 time.sleep(delay_seconds * attempt)
