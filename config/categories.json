@@ -95,7 +95,7 @@
       "9070xt"
     ]
   },
-    {
+  {
     "name": "9060xt",
     "minPrice": 500,
     "maxPrice": -1,
@@ -113,5 +113,23 @@
     ],
     "titleExcludeKeywords": [
     ]
+  },
+  {
+    "name": "5070ti",
+    "minPrice": 1000,
+    "maxPrice": -1,
+    "keywords": [],
+    "excludeKeywords": [
+      "сломана",
+      "ремонт",
+      "артефакты",
+      "запчасти"
+    ],
+    "categoryUrl": "https://www.kufar.by/l/videokarty/deshevo?ccvc=v.or%3A26",
+    "titleKeywords": [
+      "5070 ti",
+      "5070ti"
+    ],
+    "titleExcludeKeywords": []
   }
 ]
