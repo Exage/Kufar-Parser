@@ -9,13 +9,20 @@ import pytz
 from sqlalchemy import select
 from apscheduler.schedulers.blocking import BlockingScheduler
 
-from config.settings import DATABASE_URL, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, POLL_INTERVAL_MINUTES
+from config.settings import (
+    DATABASE_URL,
+    POLL_INTERVAL_MINUTES,
+    TELEGRAM_ALERT_CHAT_ID,
+    TELEGRAM_BOT_TOKEN,
+    TELEGRAM_CHAT_ID,
+    TEST_CRASH,
+)
 from database.db import get_session, init_db
 from database.models import Notification, Product
 from parser import parse_kufar_ads
 from parser.filters import passes_filters
 from telegram import send_product_notification
-from telegram.bot import send_message
+from telegram.bot import send_alert_message
 
 
 CONFIG_PATH = Path(__file__).resolve().parent / "config" / "categories.json"
@@ -37,7 +44,7 @@ def notify_error(title: str, error: Exception) -> None:
         )
     )
 
-    send_message(
+    send_alert_message(
         f"{title}\n\n{error_text[:3500]}",
         parse_mode=None,
     )
@@ -52,7 +59,7 @@ def notify_app_crash(error: Exception) -> None:
         )
     )
 
-    send_message(
+    send_alert_message(
         "🚨 ПРИЛОЖЕНИЕ УПАЛО.\n"
         "Программа упала с ошибкой:\n"
         f"{error}\n\n"
@@ -277,6 +284,9 @@ def validate_env() -> None:
     if not TELEGRAM_CHAT_ID:
         missing.append("TELEGRAM_CHAT_ID")
 
+    if not TELEGRAM_ALERT_CHAT_ID:
+        missing.append("TELEGRAM_ALERT_CHAT_ID")
+
     if missing:
         raise RuntimeError(
             f"Не заданы обязательные переменные окружения: {', '.join(missing)}"
@@ -297,6 +307,41 @@ def validate_env() -> None:
             "TELEGRAM_CHAT_ID должен быть числом, например -1001234567890"
         )
 
+    if not str(TELEGRAM_ALERT_CHAT_ID).lstrip("-").isdigit():
+        raise RuntimeError(
+            "TELEGRAM_ALERT_CHAT_ID должен быть числом, например -1001234567890"
+        )
+
+
+def validate_test_crash_env() -> None:
+    """Проверяет только переменные, нужные для аварийного тестового сообщения."""
+    missing: List[str] = []
+
+    if not TELEGRAM_BOT_TOKEN:
+        missing.append("TELEGRAM_BOT_TOKEN")
+
+    if not TELEGRAM_ALERT_CHAT_ID:
+        missing.append("TELEGRAM_ALERT_CHAT_ID")
+
+    if missing:
+        raise RuntimeError(
+            f"Не заданы обязательные переменные окружения: {', '.join(missing)}"
+        )
+
+    if ":" not in TELEGRAM_BOT_TOKEN:
+        raise RuntimeError(
+            "TELEGRAM_BOT_TOKEN выглядит невалидным: ожидается формат <id>:<token>"
+        )
+
+    if not str(TELEGRAM_ALERT_CHAT_ID).lstrip("-").isdigit():
+        raise RuntimeError(
+            "TELEGRAM_ALERT_CHAT_ID должен быть числом, например -1001234567890"
+        )
+
+
+def trigger_test_crash() -> None:
+    raise RuntimeError("🧪 TEST_CRASH=true: тестовое аварийное завершение приложения")
+
 
 def run_scheduler() -> None:
     scheduler = BlockingScheduler(timezone=pytz.UTC)
@@ -315,14 +360,18 @@ def run_scheduler() -> None:
     scheduler.start()
 
 
-if __name__ == "__main__":
+def main() -> None:
     try:
-        validate_env()
-
-        if "--schedule" in sys.argv:
-            run_scheduler()
+        if TEST_CRASH:
+            validate_test_crash_env()
+            trigger_test_crash()
         else:
-            run()
+            validate_env()
+
+            if "--schedule" in sys.argv:
+                run_scheduler()
+            else:
+                run()
 
     except Exception as error:
         logger.exception("Программа упала с необработанной ошибкой.")
@@ -333,3 +382,7 @@ if __name__ == "__main__":
             logger.exception("Не удалось отправить аварийное сообщение в Telegram.")
 
         raise
+
+
+if __name__ == "__main__":
+    main()

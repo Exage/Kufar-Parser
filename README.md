@@ -33,6 +33,7 @@ pip install -r requirements.txt
 DATABASE_URL=postgresql://user:password@localhost:5432/kufar_parser
 TELEGRAM_BOT_TOKEN=123456789:AA...token...
 TELEGRAM_CHAT_ID=-1001234567890
+TELEGRAM_ALERT_CHAT_ID=-1001234567891
 POLL_INTERVAL_MINUTES=5
 ```
 
@@ -40,6 +41,7 @@ POLL_INTERVAL_MINUTES=5
 - `DATABASE_URL` обязателен и должен начинаться с `postgresql://`, `mysql://` или `sqlite:///`.
 - Для SQLite можно использовать: `DATABASE_URL=sqlite:///kufar_parser.db`.
 - `TELEGRAM_CHAT_ID` должен быть числом (для каналов/групп обычно отрицательный).
+- `TELEGRAM_ALERT_CHAT_ID` — ID отдельного канала для ошибок правил и аварийного падения приложения. Бот должен иметь право публиковать в этом канале.
 
 ## Правила парсинга
 
@@ -77,6 +79,30 @@ POLL_INTERVAL_MINUTES=5
 ```bash
 .venv/bin/python scripts/test_telegram.py
 ```
+
+Тест отправки сообщения в отдельный alert-канал:
+
+```bash
+.venv/bin/python scripts/test_telegram_alert.py
+```
+
+Скрипт использует `TELEGRAM_ALERT_CHAT_ID` и отправляет в этот канал сообщение с заголовком `🧪 ТЕСТ ALERT-КАНАЛА`.
+
+Тест сообщения о фатальном падении приложения:
+
+```bash
+.venv/bin/python scripts/test_app_crash_alert.py
+```
+
+Этот скрипт безопасно создаёт тестовый `RuntimeError` и вызывает тот же обработчик `notify_app_crash`, что используется при настоящем падении. Парсинг и работа с БД не запускаются.
+
+Альтернативно можно проверить весь путь запуска `main.py`, не подключаясь к БД и не запуская парсер:
+
+```bash
+TEST_CRASH=true .venv/bin/python main.py
+```
+
+Команда намеренно завершится с ошибкой после отправки уведомления `🚨 ПРИЛОЖЕНИЕ УПАЛО` в alert-канал. Для неё нужны только `TELEGRAM_BOT_TOKEN` и `TELEGRAM_ALERT_CHAT_ID`.
 
 Просмотр последних товаров из БД:
 
