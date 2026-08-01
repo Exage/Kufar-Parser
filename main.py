@@ -62,6 +62,21 @@ def notify_error(title: str, error: Exception) -> None:
     )
 
 
+def notify_forbidden_rules(rules: List[Dict[str, Any]]) -> None:
+    failed_rules = "\n".join(
+        f"• {rule.get('name', 'Без имени')}\n  {rule.get('categoryUrl', '')}".rstrip()
+        for rule in rules
+    )
+
+    send_alert_message(
+        "⛔ Куфар снова отвечает Forbidden (403).\n"
+        "Даже после повторных попыток не удалось проверить:\n\n"
+        f"{failed_rules}\n\n"
+        "Проверьте эти видеокарты вручную — свежие объявления могли быть пропущены.",
+        parse_mode=None,
+    )
+
+
 def notify_app_crash(error: Exception) -> None:
     error_text = "".join(
         traceback.format_exception(
@@ -253,6 +268,7 @@ def run() -> None:
     wait_for_database()
     init_db()
     rules = load_rules()
+    forbidden_rules: List[Dict[str, Any]] = []
 
     logger.info("Loaded rules: %s", len(rules))
 
@@ -292,12 +308,30 @@ def run() -> None:
             )
 
         except Exception as error:
+            response = getattr(error, "response", None)
+            if getattr(response, "status_code", None) == 403:
+                logger.warning(
+                    "[%s] Kufar returned 403 after all retry attempts; "
+                    "adding rule to the summary",
+                    name,
+                )
+                forbidden_rules.append(rule)
+                continue
+
             logger.exception("[%s] failed, moving to next rule", name)
 
             try:
                 notify_error(f"[RULE FAILED] {name}", error)
             except Exception:
                 logger.exception("Не удалось отправить сообщение о сбое правила в Telegram.")
+
+    if forbidden_rules:
+        try:
+            notify_forbidden_rules(forbidden_rules)
+        except Exception:
+            logger.exception(
+                "Не удалось отправить сводное сообщение о Forbidden в Telegram."
+            )
 
 
 def validate_env() -> None:

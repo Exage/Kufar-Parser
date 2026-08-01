@@ -126,9 +126,15 @@ def parse_kufar_ads(start_url: str, max_pages: Optional[int] = None, timeout: in
         total=3,
         connect=3,
         read=3,
-        backoff_factor=1.0,
-        status_forcelist=(429, 500, 502, 503, 504),
+        status=3,
+        backoff_factor=5.0,
+        status_forcelist=(403, 429, 500, 502, 503, 504),
         allowed_methods=frozenset(["GET"]),
+        respect_retry_after_header=True,
+        # После исчерпания попыток возвращаем последний HTTP-ответ.
+        # Благодаря этому raise_for_status() ниже поднимет HTTPError со статусом
+        # 403, и main.py сможет собрать такие правила в одно уведомление.
+        raise_on_status=False,
     )
     session.mount("https://", HTTPAdapter(max_retries=retries))
     session.mount("http://", HTTPAdapter(max_retries=retries))
