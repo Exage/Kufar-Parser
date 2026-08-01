@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Text, Numeric, DateTime, ForeignKey
+from sqlalchemy import Column, DateTime, ForeignKey, Index, Integer, Numeric, String, Text
 from sqlalchemy.orm import declarative_base, relationship
 from sqlalchemy.sql import func
 
@@ -34,3 +34,10 @@ class Notification(Base):
     sent_at = Column(DateTime, server_default=func.now())
 
     product = relationship("Product", back_populates="notifications")
+
+
+NOTIFICATION_PRODUCT_UNIQUE_INDEX = Index(
+    "ux_notifications_product_id",
+    Notification.product_id,
+    unique=True,
+)

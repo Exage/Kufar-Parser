@@ -11,14 +11,18 @@ from apscheduler.schedulers.blocking import BlockingScheduler
 
 from config.settings import (
     DATABASE_URL,
+    DB_RETRY_ATTEMPTS,
+    DB_RETRY_BASE_DELAY,
+    DB_RETRY_MAX_DELAY,
     POLL_INTERVAL_MINUTES,
     TELEGRAM_ALERT_CHAT_ID,
     TELEGRAM_BOT_TOKEN,
     TELEGRAM_CHAT_ID,
     TEST_CRASH,
 )
-from database.db import get_session, init_db
+from database.db import dispose_engine, get_session, init_db, wait_for_database
 from database.models import Notification, Product
+from database.retry import retry_database
 from parser import parse_kufar_ads
 from parser.filters import passes_filters
 from telegram import send_product_notification
@@ -33,6 +37,14 @@ logging.basicConfig(
 )
 
 logger = logging.getLogger(__name__)
+
+
+database_retry = retry_database(
+    attempts=DB_RETRY_ATTEMPTS,
+    base_delay=DB_RETRY_BASE_DELAY,
+    max_delay=DB_RETRY_MAX_DELAY,
+    dispose_callback=dispose_engine,
+)
 
 
 def notify_error(title: str, error: Exception) -> None:
@@ -73,6 +85,7 @@ def load_rules(path: Path = CONFIG_PATH) -> List[Dict[str, Any]]:
         return json.load(file)
 
 
+@database_retry
 def upsert_new_products(items: List[Dict[str, Any]], rule_name: str) -> List[Dict[str, Any]]:
     if not items:
         return []
@@ -131,6 +144,7 @@ def upsert_new_products(items: List[Dict[str, Any]], rule_name: str) -> List[Dic
         session.close()
 
 
+@database_retry
 def get_unnotified_products(rule_name: Optional[str] = None) -> List[Dict[str, Any]]:
     """
     Возвращает товары, которые есть в таблице products,
@@ -173,56 +187,70 @@ def get_unnotified_products(rule_name: Optional[str] = None) -> List[Dict[str, A
         session.close()
 
 
-def send_notifications_for_products(products: List[Dict[str, Any]]) -> int:
-    if not products:
-        return 0
-
+@database_retry
+def is_product_notified(product_id: int) -> bool:
     session = get_session()
-    sent_count = 0
 
     try:
-        product_ids = [product["id"] for product in products]
-
-        notified_product_ids = set(
+        return (
             session.execute(
-                select(Notification.product_id).where(Notification.product_id.in_(product_ids))
-            ).scalars()
+                select(Notification.id).where(Notification.product_id == product_id)
+            ).scalar_one_or_none()
+            is not None
         )
+    finally:
+        session.close()
 
-        for product in products:
-            if product["id"] in notified_product_ids:
-                continue
 
-            send_product_notification(
-                title=product["title"],
-                price=product["price"],
-                url=product["url"],
-                rule_name=product["rule_name"],
-            )
+@database_retry
+def mark_product_notified(product: Dict[str, Any]) -> None:
+    session = get_session()
 
+    try:
+        already_notified = session.execute(
+            select(Notification.id).where(Notification.product_id == product["id"])
+        ).scalar_one_or_none()
+
+        if already_notified is None:
             session.add(
                 Notification(
                     product_id=product["id"],
                     rule_name=product["rule_name"],
                 )
             )
-
             session.commit()
-
-            notified_product_ids.add(product["id"])
-            sent_count += 1
-
-        return sent_count
-
     except Exception:
         session.rollback()
         raise
-
     finally:
         session.close()
 
 
+def send_notifications_for_products(products: List[Dict[str, Any]]) -> int:
+    if not products:
+        return 0
+
+    sent_count = 0
+
+    for product in products:
+        if is_product_notified(product["id"]):
+            continue
+
+        # Во время HTTP-запроса к Telegram сессия БД не должна оставаться открытой.
+        send_product_notification(
+            title=product["title"],
+            price=product["price"],
+            url=product["url"],
+            rule_name=product["rule_name"],
+        )
+        mark_product_notified(product)
+        sent_count += 1
+
+    return sent_count
+
+
 def run() -> None:
+    wait_for_database()
     init_db()
     rules = load_rules()
 

@@ -35,6 +35,10 @@ TELEGRAM_BOT_TOKEN=123456789:AA...token...
 TELEGRAM_CHAT_ID=-1001234567890
 TELEGRAM_ALERT_CHAT_ID=-1001234567891
 POLL_INTERVAL_MINUTES=5
+DB_CONNECT_TIMEOUT=10
+DB_RETRY_ATTEMPTS=5
+DB_RETRY_BASE_DELAY=3
+DB_RETRY_MAX_DELAY=30
 ```
 
 Примечания:
@@ -42,6 +46,9 @@ POLL_INTERVAL_MINUTES=5
 - Для SQLite можно использовать: `DATABASE_URL=sqlite:///kufar_parser.db`.
 - `TELEGRAM_CHAT_ID` должен быть числом (для каналов/групп обычно отрицательный).
 - `TELEGRAM_ALERT_CHAT_ID` — ID отдельного канала для ошибок правил и аварийного падения приложения. Бот должен иметь право публиковать в этом канале.
+- Параметры `DB_*` необязательны. По умолчанию временная ошибка соединения
+  повторяется 5 раз с экспоненциальной задержкой; аварийное сообщение отправляется
+  только после исчерпания всех попыток.
 
 ## Правила парсинга
 
